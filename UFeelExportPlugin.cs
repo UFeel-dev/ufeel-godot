@@ -10,6 +10,7 @@ namespace UFeel
     public partial class UFeelExportPlugin : EditorExportPlugin
     {
         private string? exportDirectory;
+        private string? nativeFolder;
 
         public override string _GetName()
         {
@@ -18,7 +19,8 @@ namespace UFeel
 
         public override void _ExportBegin(string[] features, bool isDebug, string path, uint flags)
         {
-            if (!features.Contains("linux"))
+            nativeFolder = NativeFolderFor(features);
+            if (nativeFolder == null)
             {
                 exportDirectory = null;
                 return;
@@ -28,12 +30,20 @@ namespace UFeel
             exportDirectory = Path.GetDirectoryName(Path.GetFullPath(output));
         }
 
+        private static string? NativeFolderFor(string[] features)
+        {
+            if (features.Contains("linux"))
+                return UFeelPackagePaths.LinuxNativeFolder;
+
+            return features.Contains("windows") ? UFeelPackagePaths.WindowsNativeFolder : null;
+        }
+
         public override void _ExportEnd()
         {
-            if (exportDirectory == null)
+            if (exportDirectory == null || nativeFolder == null)
                 return;
 
-            string source = ProjectSettings.GlobalizePath(UFeelPackagePaths.NativeFolder);
+            string source = ProjectSettings.GlobalizePath(nativeFolder);
             string destination = Path.Combine(exportDirectory, UFeelPackagePaths.ExportFolder);
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
@@ -43,6 +53,7 @@ namespace UFeel
             }
 
             exportDirectory = null;
+            nativeFolder = null;
         }
     }
 }
