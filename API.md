@@ -144,6 +144,19 @@ UFeelAPI.Consent.Withdraw(); // forgets it and stops UFeel
 
 `--ufeel-video PATH` (or `UFEEL_VIDEO=PATH`) plays a looping video instead of the camera: `UFeelAPI.DemoVideo`. It reads MJPEG .avi videos and image sequences (`frame_000.png`). Convert another video with `ffmpeg -i input.mp4 -c:v mjpeg -q:v 3 -an demo.avi`. Native messages go to the game log.
 
+## Version
+
+The addon is pinned to one ufeel version, written in `UFEEL_VERSION`. UFeel does not start when the native library is another version, and `UFeelAPI.StartError` says why. The editor logs an error when `UFEEL_VERSION` and the C# adapter differ.
+
+A game pins the ufeel version it is written for from an autoload listed before `UFeelAPI`. UFeel then does not start with an addon pinned to another version:
+
+```csharp
+public sealed partial class UFeelVersion : Node
+{
+    public override void _EnterTree() => UFeelAPI.RequireVersion("2.3.0");
+}
+```
+
 ## Rules
 
 Each facade can register condition to action rules, evaluated once per frame on the main thread:
@@ -163,14 +176,11 @@ UFeelAPI.RemoveRule(key);
 | Path | Role |
 | --- | --- |
 | `addons/ufeel/native/linux-x86_64/` | `libufeel_wrapper.so`, `dependencies/` (found through RUNPATH), `models/` and the licenses, hidden from the editor by `.gdignore` |
-| `addons/ufeel/Runtime/Core/` | C# adapter synced from the ufeel package. Do not edit here, change it in the ufeel repo. |
+| `addons/ufeel/native/windows-x86_64/` | `ufeel_wrapper.dll` and the DLLs it loads, `models/` and the licenses |
+| `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Do not edit here, change it in the ufeel repo. |
 
-Linux exports get the native folder copied to `ufeel/` next to the executable.
+Linux and Windows exports get the native folder of their platform copied to `ufeel/` next to the executable.
 
 ## Updating the native library
 
-```bash
-tools/update-ufeel.sh ../ufeel/package/release # package built with ./build.sh all --adapter csharp --speech-language fr --speech-language en-us
-```
-
-This syncs `libufeel_wrapper.so`, `dependencies/`, `models/`, the licenses and the C# adapter (`Runtime/Core`).
+Set the version in `UFEEL_VERSION`, then run `tools/update-ufeel.sh` (see the [README](README.md#update-the-native-library)).

@@ -2,7 +2,7 @@
 
 Godot addon for the [UFeel](https://github.com/UFeel-dev/ufeel) native library: emotion detection, eye tracking, speech to text and heart rate as gameplay inputs.
 
-Needs Godot 4.7 .NET with a C# project, Linux x86_64 and Git LFS (native library and models).
+Needs Godot 4.7 .NET with a C# project, Linux x86_64 or Windows x86_64, and Git LFS (native library and models).
 
 ## Install
 
@@ -16,16 +16,18 @@ Clone a project that uses it with `git clone --recurse-submodules`, or run `git 
 
 ## Use
 
-See the [API reference](API.md).
+See the [API reference](API.md). Pin the ufeel version of your game with `UFeelAPI.RequireVersion` (see [Version](API.md#version)).
 
 ## Update the native library
 
+The addon is pinned to the ufeel version in `UFEEL_VERSION`. Set the new version there, then run:
+
 ```sh
-tools/update-ufeel.sh path/to/release
+tools/update-ufeel.sh
 ```
 
-`path/to/release` is `package/release` of a ufeel build (`./build.sh all --adapter csharp`), or the folder where `ufeel-v<VERSION>-linux-x86_64.zip` and `ufeel-v<VERSION>-adapter-csharp.zip` are extracted. The script replaces `native/linux-x86_64` and the C# adapter in `Runtime/Core`. Then set `version` in `plugin.cfg` to the ufeel version.
+The script downloads `ufeel-v<VERSION>-adapter-csharp-x86_64.zip` from the [ufeel releases](https://github.com/UFeel-dev/ufeel/releases), checks it against the release `SHA256SUMS`, replaces `native/linux-x86_64`, `native/windows-x86_64` and the C# adapter in `Runtime/Core`, and sets `version` in `plugin.cfg`. It needs `curl`, `unzip`, `sha256sum` and `rsync`. `UFEEL_RELEASES_URL` replaces the download URL, for example `file:///path/to/archives` with the archives of a release dry run in `v<VERSION>/`.
 
 ## License
 
-[Apache 2.0](LICENSE). The native library and its dependencies come with their licenses in `native/linux-x86_64`.
+[Apache 2.0](LICENSE). The native library and its dependencies come with their licenses in `native/linux-x86_64` and `native/windows-x86_64`.

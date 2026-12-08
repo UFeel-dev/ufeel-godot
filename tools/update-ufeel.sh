@@ -1,37 +1,67 @@
 #!/usr/bin/env bash
 
-# * syncs a ufeel release folder (package/release, or the extracted ufeel-v<VERSION> archives) into this addon
+# * downloads the C# adapter archive of the ufeel version in UFEEL_VERSION and syncs it into this addon
 
 set -euo pipefail
 
+readonly RELEASES_URL="${UFEEL_RELEASES_URL:-https://github.com/UFeel-dev/ufeel/releases/download}"
+
 error() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-(($# == 1)) || error "usage: $0 <ufeel release directory holding linux/ and adapters/>"
-
-release_dir="$(realpath "$1")"
-source_dir="$release_dir/linux"
-adapter_dir="$release_dir/adapters/csharp/UFeel.Core"
 addon_dir="$(realpath "$(dirname "$0")/..")"
-native_dir="$addon_dir/native/linux-x86_64"
+version="$(tr -d '[:space:]' < "$addon_dir/UFEEL_VERSION")"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || error "UFEEL_VERSION holds '$version', not a ufeel version"
+for tool in curl unzip sha256sum rsync; do
+    command -v "$tool" >/dev/null || error "$tool is required"
+done
+
+download_dir="$(mktemp -d)"
+trap 'rm -rf "$download_dir"' EXIT
+archive="ufeel-v$version-adapter-csharp-x86_64.zip"
+for asset in SHA256SUMS "$archive"; do
+    curl -fsSL --retry 3 -o "$download_dir/$asset" "$RELEASES_URL/v$version/$asset" ||
+        error "cannot download $asset of ufeel v$version"
+done
+(
+    cd "$download_dir"
+    grep -F "  $archive" SHA256SUMS > expected
+    sha256sum --quiet --check expected
+) || error "$archive does not match the SHA256SUMS of ufeel v$version"
+unzip -q "$download_dir/$archive" -d "$download_dir"
+
+adapter_dir="$download_dir/ufeel-v$version/adapters/csharp"
+linux_source="$adapter_dir/linux"
+windows_source="$adapter_dir/windows"
+linux_dir="$addon_dir/native/linux-x86_64"
+windows_dir="$addon_dir/native/windows-x86_64"
 core_dir="$addon_dir/Runtime/Core"
 
-[[ -f "$source_dir/libufeel_wrapper.so" ]] || error "$source_dir/libufeel_wrapper.so not found"
-[[ -d "$source_dir/licenses" ]] || error "$source_dir/licenses not found, rebuild the package"
-[[ -d "$adapter_dir" ]] || error "$adapter_dir not found, build with --adapter csharp or extract the adapter-csharp archive"
+[[ -f "$linux_source/libufeel_wrapper.so" ]] || error "$archive has no Linux package"
+[[ -f "$windows_source/ufeel_wrapper.dll" ]] || error "$archive has no Windows package"
+[[ -d "$adapter_dir/UFeel.Core" ]] || error "$archive has no C# adapter sources"
 
 sync() { rsync -a --delete --exclude='*.asmdef' --exclude='*.uid' "$@"; }
 
-mkdir -p "$native_dir"
-sync "$source_dir/libufeel_wrapper.so" "$native_dir/"
-sync --copy-links --exclude='*.so.*.*.*' "$source_dir/dependencies/" "$native_dir/dependencies/"
-sync "$source_dir/models/" "$native_dir/models/"
-sync "$source_dir/licenses/" "$native_dir/licenses/"
-sync "$source_dir/LICENSE" "$source_dir/THIRD_PARTY_NOTICES.md" "$native_dir/"
-sync "$adapter_dir/" "$core_dir/"
+sync_shared()
+{
+    local source="$1" destination="$2"
+    sync "$source/models/" "$destination/models/"
+    sync "$source/licenses/" "$destination/licenses/"
+    sync "$source/LICENSE" "$source/THIRD_PARTY_NOTICES.md" "$destination/"
+}
+
+mkdir -p "$linux_dir" "$windows_dir"
+sync "$linux_source/libufeel_wrapper.so" "$linux_dir/"
+sync --copy-links --exclude='*.so.*.*.*' "$linux_source/dependencies/" "$linux_dir/dependencies/"
+sync_shared "$linux_source" "$linux_dir"
+rsync -a --delete --include='*.dll' --exclude='*' "$windows_source/" "$windows_dir/"
+sync_shared "$windows_source" "$windows_dir"
+sync "$adapter_dir/UFeel.Core/" "$core_dir/"
 
 find "$core_dir" -name '*.uid' -print0 |
     while IFS= read -r -d '' uid; do
         [[ -e "${uid%.uid}" ]] || rm -- "$uid"
     done
 
-printf 'Updated %s from %s\n' "$addon_dir" "$release_dir"
+sed -i -E "s/^version=\"[^\"]*\"/version=\"$version\"/" "$addon_dir/plugin.cfg"
+printf 'Updated %s to ufeel v%s\n' "$addon_dir" "$version"
