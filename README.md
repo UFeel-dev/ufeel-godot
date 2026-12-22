@@ -1,6 +1,6 @@
 # UFeel for Godot
 
-Godot addon for the [UFeel](https://github.com/UFeel-dev/ufeel) native library: emotion detection, eye tracking, speech to text and heart rate as gameplay inputs.
+Godot addon for the [UFeel](https://github.com/UFeel-dev/ufeel) native library: emotion detection, eye tracking, hand tracking, speech to text and heart rate as gameplay inputs.
 
 Needs Godot 4.7 .NET with a C# project, Linux x86_64 or Windows x86_64, and Git LFS (native library and models).
 

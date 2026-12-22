@@ -57,6 +57,26 @@ When the player selects a target by looking at it, pass its position. Later esti
 UFeelAPI.EyeTracking.CorrectDrift(target); // 0..1, origin top-left
 ```
 
+## Hand tracking
+
+```csharp
+Hand? hand = UFeelAPI.HandTracking.Primary;          // the hand tracked the longest, null without a hand
+Vector2? pointer = UFeelAPI.HandTracking.PointerPosition;    // 0..1, origin top-left, follows the palm
+bool pinching = UFeelAPI.HandTracking.IsPinching;    // thumb and index together
+Hand? left = UFeelAPI.HandTracking.Find(Handedness.Left);
+HandTrackingResult hands = UFeelAPI.HandTracking.Current; // every hand: Landmarks, Gesture, FingerCurl, LastSwipe...
+UFeelAPI.HandTracking.MaxHands = 1;                  // 2 by default, 1 is faster
+bool inUse = UFeelAPI.HandTracking.IsInUse;          // read during the last second
+```
+
+`hand.PinchCount` and `hand.SwipeCount` grow by one each time. Compare them with the previous value, with the same `hand.Id`, to miss none between two frames. `UFeelText.HandPlacement(hand.Feedback)` tells the player how to move a hand that is too close, too far or at an edge of the view.
+
+`SetPointerArea` changes the part of the mirrored camera view that covers the whole screen. A smaller area needs smaller moves:
+
+```csharp
+UFeelAPI.HandTracking.SetPointerArea(new FaceBox(0.25f, 0.2f, 0.5f, 0.45f));
+```
+
 ## Speech to text
 
 ```csharp
@@ -111,6 +131,7 @@ The choice is saved in `user://ufeel.cfg` and restored at startup. Without a sav
 ```csharp
 UFeelAPI.CameraFeed.IsCapturing = true;
 Texture2D? frame = UFeelAPI.CameraFeed.Frame; // null until the first frame
+textureRect.FlipH = true;                     // mirrored like the hand pointer
 ```
 
 ## Heart rate
@@ -153,7 +174,7 @@ A game pins the ufeel version it is written for from an autoload listed before `
 ```csharp
 public sealed partial class UFeelVersion : Node
 {
-    public override void _EnterTree() => UFeelAPI.RequireVersion("2.3.0");
+    public override void _EnterTree() => UFeelAPI.RequireVersion("2.4.0");
 }
 ```
 
@@ -166,6 +187,7 @@ RuleKey key = UFeelAPI.Emotion.TriggerActionOnEmotionContinuous(EmotionType.Happ
 UFeelAPI.SpeechToText.TriggerActionOnSpeechOnce("ouvre", OpenDoor); // case-insensitive "contains"
 UFeelAPI.HeartRate.TriggerActionOnHeartRateOnce(100, Scare, tolerance: 5);
 UFeelAPI.EyeTracking.TriggerActionOnDirectionOnce(EyeTrackingDirection.Left, TurnLeft);
+UFeelAPI.HandTracking.TriggerActionOnGestureOnce(HandGesture.ThumbUp, Accept);
 UFeelAPI.RemoveRule(key);
 ```
 
