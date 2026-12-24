@@ -25,6 +25,8 @@ Clone a project that uses it with `git clone --recurse-submodules`, or run `git 
 UFeel opens no camera or microphone before the player agrees. Ask them first, then read what you need:
 
 ```csharp
+using UFeel;
+
 UFeelAPI.Consent.Give(); // once the player agreed, saved for the next starts
 
 if (UFeelAPI.Emotion.Dominant == EmotionType.Happy)
@@ -41,7 +43,7 @@ The addon is pinned to the ufeel version in `UFEEL_VERSION`. Set the new version
 tools/update-ufeel.sh
 ```
 
-The script downloads `ufeel-v<VERSION>-adapter-csharp-x86_64.zip` from the [ufeel releases](https://github.com/UFeel-dev/ufeel/releases), checks it against the `SHA256SUMS` of the release, and replaces `native/`, `Runtime/Core` and the version in `plugin.cfg`. It needs `curl`, `unzip`, `sha256sum` and `rsync`. To try a release before it is published, put its archives in a `v<VERSION>/` folder and set `UFEEL_RELEASES_URL=file:///path/to/that/folder`.
+The script downloads `ufeel-v<VERSION>-adapter-csharp-x86_64.zip` from the [ufeel releases](https://github.com/UFeel-dev/ufeel/releases), checks it against the `SHA256SUMS` of the release, and replaces `native/`, `Runtime/Core` and the version in `plugin.cfg`. It needs `curl`, `unzip`, `sha256sum` and `rsync`. To try a release before it is published, put its archives in a `v<VERSION>/` folder and set `UFEEL_RELEASES_URL` to the folder that contains it, such as `file:///path/to/releases`.
 
 ## Contribute
 
