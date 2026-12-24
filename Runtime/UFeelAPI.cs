@@ -171,7 +171,7 @@ namespace UFeel
                 startError = null;
                 StartSession();
             }
-            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or InvalidOperationException)
+            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or InvalidOperationException or ArgumentException)
             {
                 startError = exception.Message;
                 GD.PushError($"UFeel is unavailable: {exception.Message}");
@@ -266,15 +266,16 @@ namespace UFeel
             for (int i = 0; i < arguments.Length; i++)
             {
                 if (arguments[i] == "--ufeel-video" && i + 1 < arguments.Length)
-                    return arguments[i + 1];
+                    return NullIfBlank(arguments[i + 1]);
 
                 if (arguments[i].StartsWith("--ufeel-video=", StringComparison.Ordinal))
-                    return arguments[i].Substring("--ufeel-video=".Length);
+                    return NullIfBlank(arguments[i]["--ufeel-video=".Length..]);
             }
 
-            string? variable = System.Environment.GetEnvironmentVariable("UFEEL_VIDEO");
-            return string.IsNullOrWhiteSpace(variable) ? null : variable;
+            return NullIfBlank(System.Environment.GetEnvironmentVariable("UFEEL_VIDEO"));
         }
+
+        private static string? NullIfBlank(string? path) => string.IsNullOrWhiteSpace(path) ? null : path;
 
         private static void RegisterNativeLibrary(string library)
         {
@@ -296,9 +297,9 @@ namespace UFeel
             session = null;
             frameSnapshotFrame = ulong.MaxValue;
             Rules.Clear();
-            CameraFeed.Release();
 
             running?.Dispose();
+            CameraFeed.Release();
             if (running != null)
                 UFeelLog.SetHandler(null);
         }

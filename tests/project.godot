@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+
+config/name="UFeelGodotTests"
+run/main_scene="res://Tests.tscn"
+config/features=PackedStringArray("4.7", "C#")
+
+[autoload]
+
+UFeelAPI="*res://addons/ufeel/Runtime/UFeelAPI.cs"
+
+[dotnet]
+
+project/assembly_name="UFeelGodotTests"

@@ -220,7 +220,9 @@ namespace UFeel
 
             private static SpeechLanguage SavedLanguage()
             {
-                return Enum.TryParse(UFeelPreferences.GetString(LanguagePreferenceKey), out SpeechLanguage saved) ? saved : SpeechLanguage.French;
+                return Enum.TryParse(UFeelPreferences.GetString(LanguagePreferenceKey), out SpeechLanguage saved) && Enum.IsDefined(saved)
+                    ? saved
+                    : SpeechLanguage.French;
             }
 
             private static void SetEnabled(bool enabled)
