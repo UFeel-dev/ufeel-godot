@@ -1,10 +1,10 @@
-# UFeelAPI - Godot API Reference
+# API reference
 
-> [<- Back to README](../../README.md)
+> [<- Back to README](README.md)
 
-`UFeelAPI` is an autoload registered by the `addons/ufeel` plugin. Native processing runs on a background thread. Every getter below reads the latest results without blocking.
+`UFeelAPI` is an autoload registered by the `addons/ufeel` plugin. UFeel works on its own thread, so reading a result never makes the game wait.
 
-A feature runs only while it is read (stops ~2 s after the last read). Speech runs between `StartDetection` and `StopDetection`.
+A feature only runs while the game reads it, and stops about 2 seconds after the last read. Speech is the exception, it runs between `StartDetection` and `StopDetection`.
 
 ## Emotion
 
@@ -16,9 +16,9 @@ float happy = current.Probabilities["happy"];      // every emotion's probabilit
 Affect? affect = current.Affect;                   // Valence and Arousal, null without a face
 ```
 
-`Valence` goes from -1 (unpleasant) to 1 (pleasant) and `Arousal` from -1 (calm) to 1 (excited). A neutral face stays close to 0 without being exactly 0, so leave a margin around it. The emotion calibration adjusts both to the player.
+`Valence` goes from -1 (unpleasant) to 1 (pleasant) and `Arousal` from -1 (calm) to 1 (excited). A neutral face stays close to 0 without being exactly 0, so leave a margin around it.
 
-Emotions come from a general model until the player calibrates them. The calibration records the player acting each emotion for a few seconds (about one minute in total) and adapts the model to their face. The saved profile (`~/.local/share/UFeel/emotion-profile-v1.txt`) loads at startup. A profile recorded with another emotion model is ignored. Run a calibration with a presenter that shows the camera, the emotion to act and its texts:
+Emotions come from a general model until the player calibrates them. The calibration takes about a minute. The player acts each emotion for a few seconds, and the model, valence and arousal adapt to their face. The saved profile (`~/.local/share/UFeel/emotion-profile-v1.txt`) loads at startup. A profile recorded with another emotion model is ignored. To run a calibration, write a presenter that shows the camera, the emotion to act and the texts it receives:
 
 ```csharp
 EmotionCalibrationResult result = await UFeelAPI.Emotion.CalibrateAsync(presenter); // IEmotionCalibrationPresenter, saves the profile on success
@@ -44,7 +44,7 @@ uint blinks = UFeelAPI.EyeTracking.BlinkCount;    // +1 per blink, compare with 
 Vector2 position = UFeelAPI.EyeTracking.Position; // 0..1, origin top-left
 ```
 
-Blinking and gaze direction work without calibration. Eye-tracking calibration refines the gaze range. The screen position needs a calibration. The saved profile (`~/.local/share/UFeel/eyeTracking-profile-v4.txt`, shared with the ufeel test harnesses and the Unity game hub) loads at startup. Otherwise run a calibration with a presenter that shows its targets and texts:
+Blinks and gaze direction work without a calibration, which only makes the direction more precise. The screen position needs one. The saved profile (`~/.local/share/UFeel/eyeTracking-profile-v4.txt`, shared with the ufeel test harnesses and the Unity game hub) loads at startup. To run a calibration, write a presenter that shows its targets and texts:
 
 ```csharp
 EyeTrackingCalibrationResult result = await UFeelAPI.EyeTracking.CalibrateAsync(presenter); // IEyeTrackingCalibrationPresenter, saves the profile on success
@@ -127,7 +127,7 @@ while (UFeelAPI.SpeechToText.TryDequeueUtterance(out SpeechUtterance? utterance)
 bool known = await UFeelAPI.SpeechToText.IsWordKnownAsync("porte"); // false: the model cannot recognize it
 ```
 
-The French model is used until another language is picked. The hubs ship the French and English models:
+French is used until another language is picked. The package has French, English and German models:
 
 ```csharp
 bool loaded = await UFeelAPI.SpeechToText.SetLanguageAsync(SpeechLanguage.English); // false when the package has no model for it
@@ -144,7 +144,7 @@ await UFeelAPI.SpeechToText.SelectMicrophoneAsync(microphones[0].Id); // null: d
 string? selected = UFeelAPI.SpeechToText.SelectedMicrophoneId; // null: default microphone
 ```
 
-The default camera (`IsDefault`) is the one used without a selection. The choice is saved in `user://ufeel.cfg` and restored at startup. Listing restarts a running detection to rescan the devices. `UFeelAPI.SpeechToText.MicrophonesChanged` is raised when a microphone is plugged, unplugged or becomes the system default. A selected microphone that disappears falls back to the default one until it comes back.
+`IsDefault` marks the system default microphone. The choice is saved in `user://ufeel.cfg` and restored at startup. Listing restarts a running detection to rescan the devices. `UFeelAPI.SpeechToText.MicrophonesChanged` is raised when a microphone is plugged, unplugged or becomes the system default. A selected microphone that disappears falls back to the default one until it comes back.
 
 ## Camera
 
@@ -186,7 +186,7 @@ string code = UFeelAPI.HeartRate.PairingCode;  // to enter in the watch app, dra
 UFeelAPI.HeartRate.RenewPairingCode();         // new code, for example after a public demo
 ```
 
-UFeel starts once the player consents, which is saved in user://ufeel.cfg:
+UFeel starts once the player consents, which is saved in `user://ufeel.cfg`:
 
 ```csharp
 UFeelAPI.Consent.Give();     // saves it and starts UFeel
@@ -204,7 +204,7 @@ UFeelAPI.Performance = PerformanceMode.Light; // at any time, for example from t
 UFeelAPI.Performance = PerformanceMode.Full;  // the default
 ```
 
-Hand, body and eye tracking then update about 15 times per second instead of 30. A pointer that follows the hand should be smoothed, and quick blinks can be missed. A game capped at the refresh rate of the screen also leaves UFeel more room than an uncapped one.
+Hand, body and eye tracking then update about 15 times per second instead of 30. Smooth a pointer that follows the hand, and expect to miss some quick blinks. Capping the frame rate of the game at the refresh rate of the screen also leaves UFeel more room.
 
 ## Version
 
@@ -240,7 +240,7 @@ UFeelAPI.RemoveRule(key);
 | --- | --- |
 | `addons/ufeel/native/linux-x86_64/` | `libufeel_wrapper.so`, `dependencies/` (found through RUNPATH), `models/` and the licenses, hidden from the editor by `.gdignore` |
 | `addons/ufeel/native/windows-x86_64/` | `ufeel_wrapper.dll` and the DLLs it loads, `models/` and the licenses |
-| `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Do not edit here, change it in the ufeel repo. |
+| `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Change it in the ufeel repository, not here. |
 
 Linux and Windows exports get the native folder of their platform copied to `ufeel/` next to the executable.
 

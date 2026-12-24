@@ -1,0 +1,41 @@
+# Changelog
+
+> [<- Back to README](README.md)
+
+The version of the addon is the ufeel version it ships. What changed in the library is in the [ufeel changelog](https://github.com/UFeel-dev/ufeel/blob/main/CHANGELOG.md).
+
+## Unreleased
+
+### Added
+
+- **Hand tracking**: `UFeelAPI.HandTracking` gives the hands, a screen pointer, pinches, swipes and gestures.
+- **Body tracking**: `UFeelAPI.BodyTracking` gives the body landmarks and arm angles.
+- **Face recognition**: `UFeelAPI.FaceRecognition` remembers players who ask for it, with a name and their own calibrations.
+- **Emotions**: `Emotion.Current.Affect` holds the valence and arousal of the face.
+- **Performance**: `UFeelAPI.Performance` has a light mode for demanding games.
+
+### Changed
+
+- **Eye tracking**: follows every camera frame.
+
+### Fixed
+
+- **Camera feed**: withdrawing the consent removes the last camera picture.
+- **Start**: a damaged watch pairing code or speech language in the saved settings is replaced instead of stopping UFeel.
+- **Start**: an incomplete tracking model file is reported instead of crashing the game.
+- **Start**: UFeel starts for a user whose application data folder does not exist yet.
+- **Start**: an empty `--ufeel-video` uses the camera.
+- **Start**: every start failure is reported in `StartError`.
+- **Build**: a project without nullable reference types builds the addon without warnings.
+
+### Internal
+
+- **Tests**: `tests/run.sh` runs the addon without camera, and CI runs it on every pull request.
+
+## [2.3.0] - 2026-12-08
+
+### Added
+
+- **Addon**: first version in its own repository, with ufeel 2.3.0 for Linux and Windows.
+
+[2.3.0]: https://github.com/UFeel-dev/ufeel-godot/commit/60e73ec4dee65225ddaf263398c0b7acdd663a48

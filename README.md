@@ -1,6 +1,6 @@
 # UFeel for Godot
 
-Godot addon for the [UFeel](https://github.com/UFeel-dev/ufeel) native library: emotion detection, eye tracking, hand tracking, body tracking, face recognition, speech to text and heart rate as gameplay inputs.
+Lets a Godot game read the player's emotions, gaze, hands, body, face, voice and heart rate, with the [UFeel](https://github.com/UFeel-dev/ufeel) library. Everything is computed on the player's computer.
 
 Needs Godot 4.7 .NET with a C# project, Linux x86_64 or Windows x86_64, and Git LFS (native library and models).
 
@@ -16,7 +16,16 @@ Clone a project that uses it with `git clone --recurse-submodules`, or run `git 
 
 ## Use
 
-See the [API reference](API.md). Pin the ufeel version of your game with `UFeelAPI.RequireVersion` (see [Version](API.md#version)).
+UFeel opens no camera or microphone before the player agrees. Ask them first, then read what you need:
+
+```csharp
+UFeelAPI.Consent.Give(); // once the player agreed, saved for the next starts
+
+if (UFeelAPI.Emotion.Dominant == EmotionType.Happy)
+    OpenTheDoor();
+```
+
+The [API reference](API.md) covers every feature. Pin the ufeel version your game is written for with [`UFeelAPI.RequireVersion`](API.md#version).
 
 ## Update the native library
 
@@ -26,7 +35,11 @@ The addon is pinned to the ufeel version in `UFEEL_VERSION`. Set the new version
 tools/update-ufeel.sh
 ```
 
-The script downloads `ufeel-v<VERSION>-adapter-csharp-x86_64.zip` from the [ufeel releases](https://github.com/UFeel-dev/ufeel/releases), checks it against the release `SHA256SUMS`, replaces `native/linux-x86_64`, `native/windows-x86_64` and the C# adapter in `Runtime/Core`, and sets `version` in `plugin.cfg`. It needs `curl`, `unzip`, `sha256sum` and `rsync`. `UFEEL_RELEASES_URL` replaces the download URL, for example `file:///path/to/archives` with the archives of a release dry run in `v<VERSION>/`.
+The script downloads that version from the [ufeel releases](https://github.com/UFeel-dev/ufeel/releases), checks its hash, and replaces `native/`, `Runtime/Core` and the version in `plugin.cfg`. It needs `curl`, `unzip`, `sha256sum` and `rsync`. To try a release before it is published, put its archives in a `v<VERSION>/` folder and set `UFEEL_RELEASES_URL=file:///path/to/that/folder`.
+
+## Contribute
+
+[Contributing](CONTRIBUTING.md) explains how to run the tests and send a change. See also the [changelog](CHANGELOG.md) and how to [report a security problem](SECURITY.md).
 
 ## License
 
