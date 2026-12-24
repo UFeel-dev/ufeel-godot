@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Godot;
 
 namespace UFeel
 {
@@ -86,10 +87,15 @@ namespace UFeel
                 people = null;
             }
 
-            internal static void Erase()
+            internal static bool Erase()
             {
                 UFeelPreferences.Remove(PreferenceKey);
-                PeopleStore.CreateDefault().Remove();
+                PeopleStore store = PeopleStore.CreateDefault();
+                if (store.Remove())
+                    return true;
+
+                GD.PushError($"The remembered players could not be removed from {store.Path}");
+                return false;
             }
 
             internal static void ReadCalibrations()

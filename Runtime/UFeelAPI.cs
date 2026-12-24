@@ -127,6 +127,7 @@ namespace UFeel
                 return;
 
             Shutdown();
+            Rules.Clear();
             instance = null;
         }
 
@@ -171,7 +172,7 @@ namespace UFeel
                 startError = null;
                 StartSession();
             }
-            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or InvalidOperationException or ArgumentException)
+            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
             {
                 startError = exception.Message;
                 GD.PushError($"UFeel is unavailable: {exception.Message}");
@@ -296,7 +297,6 @@ namespace UFeel
             UFeelSession? running = session;
             session = null;
             frameSnapshotFrame = ulong.MaxValue;
-            Rules.Clear();
 
             running?.Dispose();
             CameraFeed.Release();
