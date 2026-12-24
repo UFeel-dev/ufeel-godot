@@ -30,4 +30,4 @@ The script downloads `ufeel-v<VERSION>-adapter-csharp-x86_64.zip` from the [ufee
 
 ## License
 
-[Apache 2.0](LICENSE). The native library and its dependencies come with their licenses in `native/linux-x86_64` and `native/windows-x86_64`.
+[Apache 2.0](LICENSE). The native library and its dependencies come with their licenses in `native/linux-x86_64` and `native/windows-x86_64`. The emotion model is for non-commercial use only.
