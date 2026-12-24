@@ -1,3 +1,5 @@
+#nullable enable
+
 namespace UFeel
 {
     public sealed partial class UFeelAPI
