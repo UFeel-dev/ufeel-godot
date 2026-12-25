@@ -35,6 +35,7 @@ The version of the addon is the ufeel version it ships. What changed in the libr
 ### Internal
 
 - **Tests**: `tests/run.sh` runs the addon without camera, and CI runs it on every pull request.
+- **CI**: a check fails when `Runtime/Core` differs from the ufeel version in `UFEEL_VERSION`.
 
 ## [2.3.0] - 2026-12-08
 

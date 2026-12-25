@@ -63,3 +63,18 @@ jobs:
             echo "::error::UFEEL_VERSION, the C# adapter and plugin.cfg must name the same ufeel version"
             exit 1
           fi
+
+      - name: Compare Runtime/Core with ufeel
+        run: |
+          tag="v$(tr -d '[:space:]' < UFEEL_VERSION)"
+          ufeel=https://github.com/UFeel-dev/ufeel
+          found="$(git ls-remote --tags "$ufeel" "refs/tags/$tag")"
+          if [[ -z "$found" ]]; then
+            echo "::warning::ufeel $tag is not released yet, Runtime/Core was not compared"
+            exit 0
+          fi
+          GIT_LFS_SKIP_SMUDGE=1 git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$ufeel" "$RUNNER_TEMP/ufeel"
+          if ! diff -r --exclude='*.uid' --exclude='*.asmdef' --exclude='*.csproj' "$RUNNER_TEMP/ufeel/Adapters/csharp/UFeel.Core" Runtime/Core; then
+            echo "::error::Runtime/Core differs from ufeel $tag. Make the change in ufeel, then run tools/update-ufeel.sh"
+            exit 1
+          fi
