@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -77,11 +79,11 @@ namespace UFeel
                 if (calibration != null && !calibration.IsCompleted)
                     return calibration;
 
-                if (session is null)
+                if (session is null || people is null)
                     throw new InvalidOperationException("UFeel is unavailable.");
 
                 calibrationCancellation = new CancellationTokenSource();
-                calibration = RunCalibrationAsync(new EyeTrackingCalibration(session, presenter, eyeTrackingProfiles), calibrationCancellation.Token);
+                calibration = RunCalibrationAsync(new EyeTrackingCalibration(session, presenter, people.RecordEyeTracking()), calibrationCancellation.Token);
                 return calibration;
             }
 

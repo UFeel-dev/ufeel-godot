@@ -1,5 +1,8 @@
+#nullable enable
+
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -44,7 +47,7 @@ namespace UFeel
             private static string LoadPairingCode()
             {
                 string code = UFeelPreferences.GetString(PairingCodeKey);
-                return code.Length == 4 ? code : NewPairingCode();
+                return code.Length == 4 && code.All(digit => digit is >= '0' and <= '9') ? code : NewPairingCode();
             }
 
             private static string NewPairingCode()

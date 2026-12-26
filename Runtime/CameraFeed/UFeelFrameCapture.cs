@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.Runtime.InteropServices;
 using Godot;
@@ -25,6 +27,8 @@ namespace UFeel
         }
 
         public float Brightness => brightness;
+
+        bool IFrameObserver.NeedsFrames => wanted;
 
         void IFrameObserver.OnFrameCaptured(UFeelProcessor processor)
         {
@@ -77,9 +81,12 @@ namespace UFeel
         public void Reset()
         {
             lock (gate)
+            {
+                pixels = Array.Empty<byte>();
+                frameVersion = 0;
                 uploadedVersion = 0;
-
-            brightness = -1f;
+                brightness = -1f;
+            }
         }
 
         private static float MeasureBrightness(byte[] bgra)

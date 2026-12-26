@@ -1,10 +1,10 @@
-# UFeelAPI - Godot API Reference
+# API reference
 
-> [<- Back to README](../../README.md)
+> [<- Back to README](README.md)
 
-`UFeelAPI` is an autoload registered by the `addons/ufeel` plugin. Native processing runs on a background thread. Every getter below reads the latest results without blocking.
+`UFeelAPI` is an autoload registered by the `addons/ufeel` plugin. UFeel works on its own thread, so reading a result never makes the game wait.
 
-A feature runs only while it is read (stops ~2 s after the last read). Speech runs between `StartDetection` and `StopDetection`.
+A feature only runs while the game reads it, and stops about 2 seconds after the last read. Speech is the exception, it runs between `StartDetection` and `StopDetection`. The camera stays open from the consent until it is withdrawn, but no picture is taken while no camera feature is read.
 
 ## Emotion
 
@@ -13,9 +13,12 @@ EmotionType? dominant = UFeelAPI.Emotion.Dominant; // null without a face
 EmotionResult current = UFeelAPI.Emotion.Current;  // Status, Scores ("happy" = 0.82, ...)
 FaceBox? face = current.Face;                      // normalized to the camera frame, null without a face
 float happy = current.Probabilities["happy"];      // every emotion's probability for the frame
+Affect? affect = current.Affect;                   // Valence and Arousal, null without a face
 ```
 
-Emotions come from a general model until the player calibrates them. The calibration records the player acting each emotion for a few seconds (about one minute in total) and adapts the model to their face. The saved profile (`~/.local/share/UFeel/emotion-profile-v1.txt`) loads at startup. A profile recorded with another emotion model is ignored. Run a calibration with a presenter that shows the camera, the emotion to act and its texts:
+`Valence` goes from -1 (unpleasant) to 1 (pleasant) and `Arousal` from -1 (calm) to 1 (excited). A neutral face stays close to 0 without being exactly 0, so leave a margin around it.
+
+Emotions come from a general model until the player calibrates them. The calibration takes about a minute. The player acts each emotion for a few seconds, and the model, valence and arousal adapt to their face. The saved profile (`~/.local/share/UFeel/emotion-profile-v1.txt`) loads at startup. A profile recorded with another emotion model is ignored. To run a calibration, write a presenter that shows the camera, the emotion to act and the texts it receives:
 
 ```csharp
 EmotionCalibrationResult result = await UFeelAPI.Emotion.CalibrateAsync(presenter); // IEmotionCalibrationPresenter, saves the profile on success
@@ -41,7 +44,7 @@ uint blinks = UFeelAPI.EyeTracking.BlinkCount;    // +1 per blink, compare with 
 Vector2 position = UFeelAPI.EyeTracking.Position; // 0..1, origin top-left
 ```
 
-Blinking and gaze direction work without calibration. Eye-tracking calibration refines the gaze range. The screen position needs a calibration. The saved profile (`~/.local/share/UFeel/eyeTracking-profile-v4.txt`, shared with the ufeel test harnesses and the Unity game hub) loads at startup. Otherwise run a calibration with a presenter that shows its targets and texts:
+Blinks and gaze direction work without a calibration, which only makes the direction more precise. The screen position needs one. The saved profile (`~/.local/share/UFeel/eyeTracking-profile-v4.txt`, shared with the ufeel test harnesses and the Unity game hub) loads at startup. To run a calibration, write a presenter that shows its targets and texts:
 
 ```csharp
 EyeTrackingCalibrationResult result = await UFeelAPI.EyeTracking.CalibrateAsync(presenter); // IEyeTrackingCalibrationPresenter, saves the profile on success
@@ -56,6 +59,53 @@ When the player selects a target by looking at it, pass its position. Later esti
 ```csharp
 UFeelAPI.EyeTracking.CorrectDrift(target); // 0..1, origin top-left
 ```
+
+## Hand tracking
+
+```csharp
+Hand? hand = UFeelAPI.HandTracking.Primary;          // the hand tracked the longest, null without a hand
+Vector2? pointer = UFeelAPI.HandTracking.PointerPosition;    // 0..1, origin top-left, follows the palm
+bool pinching = UFeelAPI.HandTracking.IsPinching;    // thumb and index together
+Hand? left = UFeelAPI.HandTracking.Find(Handedness.Left);
+HandTrackingResult hands = UFeelAPI.HandTracking.Current; // every hand: Landmarks, Gesture, FingerCurl, LastSwipe...
+UFeelAPI.HandTracking.MaxHands = 1;                  // 2 by default, 1 is faster
+bool inUse = UFeelAPI.HandTracking.IsInUse;          // read during the last second
+```
+
+`hand.PinchCount` and `hand.SwipeCount` grow by one each time. Compare them with the previous value, with the same `hand.Id`, to miss none between two frames. `UFeelText.HandPlacement(hand.Feedback)` tells the player how to move a hand that is too close, too far or at an edge of the view.
+
+`SetPointerArea` changes the part of the mirrored camera view that covers the whole screen. A smaller area needs smaller moves:
+
+```csharp
+UFeelAPI.HandTracking.SetPointerArea(new FaceBox(0.25f, 0.2f, 0.5f, 0.45f));
+```
+
+## Body tracking
+
+```csharp
+Body? body = UFeelAPI.BodyTracking.Body;             // the largest body in view, null without one
+float? left = body?.LeftArm.Angle;                   // degrees, 0 hanging down, 90 straight out, 180 straight up
+float? bend = body?.RightArm.Bend;                   // degrees at the elbow, 0 for a straight arm
+BodyPoint? wrist = body?.Landmarks[BodyLandmark.LeftWrist]; // 0..1 on the camera picture
+bool inUse = UFeelAPI.BodyTracking.IsInUse;          // read during the last second
+```
+
+Left and right are the player's own. Check `Visibility` before using an arm or a landmark that may be out of view. `UFeelText.BodyPlacement(body.Feedback)` tells the player how to move to keep both arms in the picture.
+
+## Face recognition
+
+Remembers the players who ask for it and gives each one their own eye-tracking and emotion calibrations. Off by default.
+
+```csharp
+UFeelAPI.FaceRecognition.IsEnabled = true;                    // saved for the next start
+uint player = await UFeelAPI.FaceRecognition.RememberAsync(); // the closest face, 0 when cancelled
+uint current = UFeelAPI.FaceRecognition.PersonId;             // whose calibrations are used, 0 for the shared ones
+UFeelAPI.FaceRecognition.Rename(player, "Zoé");               // NameOf(player) reads it, null without a name
+UFeelAPI.FaceRecognition.CanChangePerson = false;             // during a round
+await UFeelAPI.FaceRecognition.ForgetAsync(player);           // removes the face, name and calibrations
+```
+
+`PersonChanged` is raised when another player is recognized. Ask the player before remembering them, this is biometric data. The face is stored as numbers in `~/.local/share/UFeel/people-v1.txt`, without a picture. Withdrawing the consent removes every player. A photo is recognized like the person, so do not use it as a login.
 
 ## Speech to text
 
@@ -77,7 +127,7 @@ while (UFeelAPI.SpeechToText.TryDequeueUtterance(out SpeechUtterance? utterance)
 bool known = await UFeelAPI.SpeechToText.IsWordKnownAsync("porte"); // false: the model cannot recognize it
 ```
 
-The French model is used until another language is picked. The hubs ship the French and English models:
+French is used until another language is picked. The package has French, English and German models:
 
 ```csharp
 bool loaded = await UFeelAPI.SpeechToText.SetLanguageAsync(SpeechLanguage.English); // false when the package has no model for it
@@ -94,7 +144,7 @@ await UFeelAPI.SpeechToText.SelectMicrophoneAsync(microphones[0].Id); // null: d
 string? selected = UFeelAPI.SpeechToText.SelectedMicrophoneId; // null: default microphone
 ```
 
-The default camera (`IsDefault`) is the one used without a selection. The choice is saved in `user://ufeel.cfg` and restored at startup. Listing restarts a running detection to rescan the devices. `UFeelAPI.SpeechToText.MicrophonesChanged` is raised when a microphone is plugged, unplugged or becomes the system default. A selected microphone that disappears falls back to the default one until it comes back.
+`IsDefault` marks the system default microphone. The choice is saved in `user://ufeel.cfg` and restored at startup. Listing restarts a running detection to rescan the devices. `UFeelAPI.SpeechToText.MicrophonesChanged` is raised when a microphone is plugged, unplugged or becomes the system default. A selected microphone that disappears falls back to the default one until it comes back.
 
 ## Camera
 
@@ -111,12 +161,14 @@ The choice is saved in `user://ufeel.cfg` and restored at startup. Without a sav
 ```csharp
 UFeelAPI.CameraFeed.IsCapturing = true;
 Texture2D? frame = UFeelAPI.CameraFeed.Frame; // null until the first frame
+textureRect.FlipH = true;                     // mirrored like the hand pointer
 ```
 
 ## Heart rate
 
 ```csharp
 uint bpm = UFeelAPI.HeartRate.Current; // 0 without a valid reading
+HeartRateStatus status = UFeelAPI.HeartRate.Result.Status; // WrongPairingCode when the watch app sends another code
 float? rmssd = UFeelAPI.HeartRate.Variability; // ms, Bluetooth straps and watches only
 float? stress = UFeelAPI.HeartRate.Stress;     // 0..1: variability drop from the calmest point of the run
 ```
@@ -135,14 +187,27 @@ string code = UFeelAPI.HeartRate.PairingCode;  // to enter in the watch app, dra
 UFeelAPI.HeartRate.RenewPairingCode();         // new code, for example after a public demo
 ```
 
-UFeel starts once the player consents, which is saved in user://ufeel.cfg:
+UFeel starts once the player consents, which is saved in `user://ufeel.cfg`:
 
 ```csharp
 UFeelAPI.Consent.Give();     // saves it and starts UFeel
-UFeelAPI.Consent.Withdraw(); // forgets it and stops UFeel
+UFeelAPI.Consent.Withdraw(); // forgets it and the remembered players, and stops UFeel, false when they could not be removed
 ```
 
+The calibrations of the player stay in `~/.local/share/UFeel` (`%LOCALAPPDATA%\UFeel` on Windows), shared by every game that uses UFeel. Delete the folder to remove them.
+
 `--ufeel-video PATH` (or `UFEEL_VIDEO=PATH`) plays a looping video instead of the camera: `UFeelAPI.DemoVideo`. It reads MJPEG .avi videos and image sequences (`frame_000.png`). Convert another video with `ffmpeg -i input.mp4 -c:v mjpeg -q:v 3 -an demo.avi`. Native messages go to the game log.
+
+## Performance
+
+UFeel runs on its own thread, and only the features the game reads. When a demanding game drops frames, `Light` mode runs hand tracking, body tracking, eye tracking, emotions and face recognition about half as often.
+
+```csharp
+UFeelAPI.Performance = PerformanceMode.Light; // at any time, for example from the graphics settings
+UFeelAPI.Performance = PerformanceMode.Full;  // the default
+```
+
+Hand, body and eye tracking then update about 15 times per second instead of 30. Smooth a pointer that follows the hand, and expect to miss some quick blinks. Capping the frame rate of the game at the refresh rate of the screen also leaves UFeel more room.
 
 ## Version
 
@@ -153,7 +218,7 @@ A game pins the ufeel version it is written for from an autoload listed before `
 ```csharp
 public sealed partial class UFeelVersion : Node
 {
-    public override void _EnterTree() => UFeelAPI.RequireVersion("2.3.0");
+    public override void _EnterTree() => UFeelAPI.RequireVersion("2.4.0");
 }
 ```
 
@@ -166,6 +231,7 @@ RuleKey key = UFeelAPI.Emotion.TriggerActionOnEmotionContinuous(EmotionType.Happ
 UFeelAPI.SpeechToText.TriggerActionOnSpeechOnce("ouvre", OpenDoor); // case-insensitive "contains"
 UFeelAPI.HeartRate.TriggerActionOnHeartRateOnce(100, Scare, tolerance: 5);
 UFeelAPI.EyeTracking.TriggerActionOnDirectionOnce(EyeTrackingDirection.Left, TurnLeft);
+UFeelAPI.HandTracking.TriggerActionOnGestureOnce(HandGesture.ThumbUp, Accept);
 UFeelAPI.RemoveRule(key);
 ```
 
@@ -177,7 +243,7 @@ UFeelAPI.RemoveRule(key);
 | --- | --- |
 | `addons/ufeel/native/linux-x86_64/` | `libufeel_wrapper.so`, `dependencies/` (found through RUNPATH), `models/` and the licenses, hidden from the editor by `.gdignore` |
 | `addons/ufeel/native/windows-x86_64/` | `ufeel_wrapper.dll` and the DLLs it loads, `models/` and the licenses |
-| `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Do not edit here, change it in the ufeel repo. |
+| `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Change it in the ufeel repository, not here. |
 
 Linux and Windows exports get the native folder of their platform copied to `ufeel/` next to the executable.
 

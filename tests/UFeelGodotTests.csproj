@@ -1,0 +1,12 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>UFeel.Tests</RootNamespace>
+    <DefineConstants>$(DefineConstants);UFEEL_TESTS</DefineConstants>
+    <DefaultItemExcludes>$(DefaultItemExcludes);addons/ufeel/tests/**</DefaultItemExcludes>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

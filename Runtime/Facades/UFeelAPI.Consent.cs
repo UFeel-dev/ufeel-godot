@@ -1,3 +1,5 @@
+#nullable enable
+
 namespace UFeel
 {
     public sealed partial class UFeelAPI
@@ -16,11 +18,12 @@ namespace UFeel
                 StartUFeel();
             }
 
-            /// <summary>Forgets the consent and stops UFeel.</summary>
-            public static void Withdraw()
+            /// <summary>Forgets the consent and the remembered players, and stops UFeel. False when the file of the players could not be removed.</summary>
+            public static bool Withdraw()
             {
                 UFeelPreferences.Remove(PreferenceKey);
                 Shutdown();
+                return FaceRecognition.Erase();
             }
         }
     }

@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,18 +15,30 @@ namespace UFeel
         private static UFeelAPI? instance;
         private static UFeelSession? session;
         private static UFeelPackageLayout? layout;
-        private static EyeTrackingCalibrationProfileStore? eyeTrackingProfiles;
-        private static EmotionCalibrationProfileStore? emotionProfiles;
+        private static PeopleRecognition? people;
         private static UFeelSnapshot frameSnapshot = UFeelSnapshot.Initial;
         private static ulong frameSnapshotFrame = ulong.MaxValue;
         private static bool resolverRegistered;
         private static string? startError;
         private static string? requiredVersion;
+        private static PerformanceMode performance;
 
         /// <remarks>Null when the native library failed to start or the player has not consented yet.</remarks>
         public static UFeelSession? Session => session;
 
         public static bool IsAvailable => session != null;
+
+        /// <summary>Gets or sets how much processor time UFeel takes from the game, at any time.</summary>
+        public static PerformanceMode Performance
+        {
+            get => performance;
+            set
+            {
+                performance = value;
+                if (session != null)
+                    session.Scheduler.Mode = value;
+            }
+        }
 
         /// <summary>Gets why UFeel failed to start, null when it started or has not started yet.</summary>
         public static string? StartError => startError;
@@ -77,6 +91,9 @@ namespace UFeel
             {
                 DetectionType.Emotions => snapshot.EmotionsTiming,
                 DetectionType.EyeTracking => snapshot.EyeTrackingTiming,
+                DetectionType.HandTracking => snapshot.HandTrackingTiming,
+                DetectionType.BodyTracking => snapshot.BodyTrackingTiming,
+                DetectionType.FaceRecognition => snapshot.FaceRecognitionTiming,
                 DetectionType.SpeechToText => snapshot.SpeechToTextTiming,
                 DetectionType.HeartRate => snapshot.HeartRateTiming,
                 _ => default,
@@ -110,6 +127,7 @@ namespace UFeel
                 return;
 
             Shutdown();
+            Rules.Clear();
             instance = null;
         }
 
@@ -117,6 +135,7 @@ namespace UFeel
         {
             SpeechToText.RaiseMicrophonesChanged();
             CameraFeed.Upload();
+            FaceRecognition.Update();
             Rules.Evaluate();
         }
 
@@ -153,7 +172,7 @@ namespace UFeel
                 startError = null;
                 StartSession();
             }
-            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or InvalidOperationException)
+            catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
             {
                 startError = exception.Message;
                 GD.PushError($"UFeel is unavailable: {exception.Message}");
@@ -197,22 +216,24 @@ namespace UFeel
             try
             {
                 processor.SetHeartRatePairingCode(HeartRate.PairingCode);
-                eyeTrackingProfiles = EyeTrackingCalibrationProfileStore.CreateDefault();
-                emotionProfiles = EmotionCalibrationProfileStore.CreateDefault();
-                ProfileLoadResult eyeTrackingProfile = eyeTrackingProfiles.Load(processor);
-                ProfileLoadResult emotionProfile = emotionProfiles.Load(processor);
-                EyeTracking.Calibrated = eyeTrackingProfile == ProfileLoadResult.Loaded;
-                Emotion.Calibrated = emotionProfile == ProfileLoadResult.Loaded;
+                EyeTrackingCalibrationProfileStore eyeTrackingProfiles = EyeTrackingCalibrationProfileStore.CreateDefault();
+                EmotionCalibrationProfileStore emotionProfiles = EmotionCalibrationProfileStore.CreateDefault();
+                UFeelSession starting = new(processor, frameObserver: FrameCapture);
+                starting.Scheduler.Mode = performance;
+                PeopleRecognition recognition = new(starting, PeopleStore.CreateDefault(), eyeTrackingProfiles, emotionProfiles);
+                FaceRecognition.Start(recognition, processor);
                 processor.SetEyeTrackingHeadWeight(EyeTracking.HeadWeight);
+                HandTracking.Configure(processor);
                 GD.Print(
-                    $"UFeel started (eye-tracking profile: {eyeTrackingProfile}, {eyeTrackingProfiles.Path}, " +
-                    $"emotion profile: {emotionProfile}, {emotionProfiles.Path}" +
+                    $"UFeel started (eye-tracking profile: {recognition.EyeTrackingProfile}, {eyeTrackingProfiles.Path}, " +
+                    $"emotion profile: {recognition.EmotionProfile}, {emotionProfiles.Path}" +
                     (DemoVideo is null ? ")" : $", demo video: {DemoVideo})"));
 
-                session = new UFeelSession(processor, frameObserver: FrameCapture);
+                session = starting;
             }
             catch
             {
+                FaceRecognition.Stop();
                 processor.Dispose();
                 throw;
             }
@@ -246,15 +267,16 @@ namespace UFeel
             for (int i = 0; i < arguments.Length; i++)
             {
                 if (arguments[i] == "--ufeel-video" && i + 1 < arguments.Length)
-                    return arguments[i + 1];
+                    return NullIfBlank(arguments[i + 1]);
 
                 if (arguments[i].StartsWith("--ufeel-video=", StringComparison.Ordinal))
-                    return arguments[i].Substring("--ufeel-video=".Length);
+                    return NullIfBlank(arguments[i]["--ufeel-video=".Length..]);
             }
 
-            string? variable = System.Environment.GetEnvironmentVariable("UFEEL_VIDEO");
-            return string.IsNullOrWhiteSpace(variable) ? null : variable;
+            return NullIfBlank(System.Environment.GetEnvironmentVariable("UFEEL_VIDEO"));
         }
+
+        private static string? NullIfBlank(string? path) => string.IsNullOrWhiteSpace(path) ? null : path;
 
         private static void RegisterNativeLibrary(string library)
         {
@@ -271,13 +293,13 @@ namespace UFeel
         {
             EyeTracking.CancelCalibration();
             Emotion.CancelCalibration();
+            FaceRecognition.Stop();
             UFeelSession? running = session;
             session = null;
             frameSnapshotFrame = ulong.MaxValue;
-            Rules.Clear();
-            CameraFeed.Release();
 
             running?.Dispose();
+            CameraFeed.Release();
             if (running != null)
                 UFeelLog.SetHandler(null);
         }
