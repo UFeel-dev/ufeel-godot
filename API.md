@@ -245,7 +245,7 @@ UFeelAPI.RemoveRule(key);
 | `addons/ufeel/native/windows-x86_64/` | `ufeel_wrapper.dll` and the DLLs it loads, `models/` and the licenses |
 | `addons/ufeel/Runtime/Core/` | C# adapter from the ufeel release. Change it in the ufeel repository, not here. |
 
-Linux and Windows exports get the native folder of their platform copied to `ufeel/` next to the executable.
+Linux x86_64 and Windows x86_64 exports get the native folder of their platform copied to `ufeel/` next to the executable. Exports for any other platform or architecture do not copy the native files and push a warning that lists the supported platforms.
 
 ## Updating the native library
 

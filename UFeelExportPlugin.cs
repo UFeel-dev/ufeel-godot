@@ -34,10 +34,19 @@ namespace UFeel
 
         private static string? NativeFolderFor(string[] features)
         {
-            if (features.Contains("linux"))
-                return UFeelPackagePaths.LinuxNativeFolder;
+            if (features.Contains("x86_64"))
+            {
+                if (features.Contains("linux"))
+                    return UFeelPackagePaths.LinuxNativeFolder;
 
-            return features.Contains("windows") ? UFeelPackagePaths.WindowsNativeFolder : null;
+                if (features.Contains("windows"))
+                    return UFeelPackagePaths.WindowsNativeFolder;
+            }
+
+            GD.PushWarning(
+                "UFeel supports only Linux x86_64 and Windows x86_64. " +
+                "The native library was not copied to this export.");
+            return null;
         }
 
         public override void _ExportEnd()
