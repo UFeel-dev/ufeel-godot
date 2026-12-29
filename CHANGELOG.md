@@ -6,6 +6,12 @@ The version of the addon is the ufeel version it ships. What changed in the libr
 
 ## Unreleased
 
+### Fixed
+
+- **Export**: exporting to a platform UFeel does not support shows a warning, and no longer copies the x86_64 library.
+
+## [2.4.0] - 2026-12-28
+
 ### Added
 
 - **Hand tracking**: `UFeelAPI.HandTracking` gives the hands, a screen pointer, pinches, swipes and gestures.
@@ -43,4 +49,5 @@ The version of the addon is the ufeel version it ships. What changed in the libr
 
 - **Addon**: first version in its own repository, with ufeel 2.3.0 for Linux and Windows.
 
+[2.4.0]: https://github.com/UFeel-dev/ufeel-godot/tree/v2.4.0
 [2.3.0]: https://github.com/UFeel-dev/ufeel-godot/commit/60e73ec4dee65225ddaf263398c0b7acdd663a48
